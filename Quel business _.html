@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quel business ?</title>
+<style>
+  :root{--red:#ff1030;--glow:0 0 8px #ff1030,0 0 22px #ff1030,0 0 52px rgba(255,16,48,.75);
+        --H:min(26vw,17vh);--W:calc(var(--H)*1.12)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#050305;color:#fff;font-family:"Helvetica Neue",Arial,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;
+       background:radial-gradient(ellipse at 50% 45%,#2a0610 0%,#050305 70%)}
+  #title{font-size:clamp(30px,7vh,76px);font-weight:900;letter-spacing:.14em;color:var(--red);text-shadow:var(--glow);
+         text-align:center;line-height:1.05;padding-left:.14em;height:1.2em;white-space:nowrap}
+  #title.hit{animation:pulse .7s ease-in-out infinite alternate;font-size:clamp(36px,9.5vh,100px);letter-spacing:.08em}
+  @keyframes pulse{from{filter:brightness(1);transform:scale(1)}to{filter:brightness(1.6);transform:scale(1.07)}}
+
+  .machine{position:relative;display:flex;gap:calc(var(--H)*.08);padding:calc(var(--H)*.16);
+           background:linear-gradient(#240810,#12040a);border:4px solid var(--red);border-radius:26px;
+           box-shadow:var(--glow),inset 0 0 40px rgba(255,16,48,.3)}
+  .machine::before{content:"";position:absolute;inset:-16px;border:9px dotted #fff6d6;border-radius:38px;pointer-events:none;
+           animation:bulbs .7s steps(1) infinite;filter:drop-shadow(0 0 6px #ffd070)}
+  @keyframes bulbs{0%{border-color:#fff6d6}50%{border-color:#5a1a22;filter:none}}
+  .machine.jackpot{animation:jp .35s ease-in-out infinite alternate}
+  .machine.jackpot::before{animation-duration:.25s}
+  @keyframes jp{from{box-shadow:var(--glow),inset 0 0 40px rgba(255,16,48,.3)}
+                to{box-shadow:0 0 14px #ff1030,0 0 60px #ff1030,0 0 130px #ff1030,inset 0 0 70px rgba(255,16,48,.7)}}
+
+  .reel{position:relative;width:var(--W);height:calc(var(--H)*3);overflow:hidden;background:#fff;border-radius:12px;
+       box-shadow:inset 0 0 18px rgba(0,0,0,.7)}
+  .reel::before,.reel::after{content:"";position:absolute;left:0;right:0;height:30%;z-index:2;pointer-events:none}
+  .reel::before{top:0;background:linear-gradient(rgba(0,0,0,.55),transparent)}
+  .reel::after{bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.55))}
+  .strip{will-change:transform}
+  .strip.blur{filter:blur(2.5px)}
+  .cell{height:var(--H);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--H)*.04);
+        color:#14040a;font-weight:900;border-bottom:2px solid #e9dede}
+  .cell i{font-style:normal;font-size:calc(var(--H)*.46);line-height:1}
+  .cell span{font-size:calc(var(--H)*.145);letter-spacing:.02em;white-space:nowrap}
+
+  .line{position:absolute;left:calc(var(--H)*.02);right:calc(var(--H)*.02);top:50%;height:4px;margin-top:-2px;z-index:3;
+        background:var(--red);box-shadow:var(--glow);pointer-events:none;border-radius:2px}
+
+  button{font:inherit;font-weight:900;letter-spacing:.3em;padding:1.8vh 2.4em 1.8vh 2.7em;font-size:clamp(18px,3.2vh,34px);cursor:pointer;
+         color:var(--red);background:transparent;border:3px solid var(--red);border-radius:999px;text-shadow:var(--glow);box-shadow:var(--glow);transition:.2s}
+  button:hover:not(:disabled){background:var(--red);color:#000;text-shadow:none}
+  button:disabled{opacity:.35;cursor:default}
+  #cnt{font-size:clamp(12px,2vh,18px);letter-spacing:.4em;color:var(--red);text-shadow:var(--glow);height:1.2em;padding-left:.4em;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+  <div id="title">QUEL BUSINESS ?</div>
+  <div class="machine" id="machine">
+    <div class="reel"><div class="strip" id="s0"></div></div>
+    <div class="reel"><div class="strip" id="s1"></div></div>
+    <div class="reel"><div class="strip" id="s2"></div></div>
+    <div class="line"></div>
+  </div>
+  <button id="go">TOURNER</button>
+  <div id="cnt"></div>
+
+<script>
+const ITEMS=[["📈","TRADING IA"],["🛒","ECOMMERCE"],["💻","SAAS"],["🎮","MAP ROBLOX"]];
+const WIN=ITEMS[3];
+const rnd=()=>ITEMS[Math.floor(Math.random()*ITEMS.length)];
+const cell=it=>`<div class="cell"><i>${it[0]}</i><span>${it[1]}</span></div>`;
+const strips=[0,1,2].map(i=>document.getElementById('s'+i));
+const go=document.getElementById('go'),title=document.getElementById('title'),
+      cnt=document.getElementById('cnt'),machine=document.getElementById('machine');
+let spinning=false,spins=0;
+// lignes visibles par rouleau [haut, milieu, bas]
+let vis=strips.map(()=>{let m;do{m=rnd()}while(m===WIN);return[rnd(),m,rnd()]});
+strips.forEach((s,i)=>s.innerHTML=vis[i].map(cell).join(''));
+
+let ac;
+function beep(f,d,v){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;
+  g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);
+  o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function jackpotSound(){[523,659,784,1047,784,1047,1319].forEach((f,i)=>setTimeout(()=>beep(f,.18,.06),i*120))}
+
+function spin(){
+  if(spinning)return;
+  spinning=true;go.disabled=true;
+  title.classList.remove("hit");title.textContent='QUEL BUSINESS ?';machine.classList.remove('jackpot');
+  const tk=setInterval(()=>beep(700+Math.random()*300,.04,.025),85);
+  let done=0;
+  strips.forEach((s,i)=>{
+    const H=s.parentElement.offsetHeight/3;
+    const k=26+i*9, seq=[];
+    seq.push(vis[i][0],vis[i][1],vis[i][2]);          // état actuel, pas de saut visuel
+    for(let j=3;j<k+2;j++)seq.push(rnd());
+    seq[k]=WIN;                                         // ligne du milieu à l'arrêt
+    vis[i]=[seq[k-1],seq[k],seq[k+1]];
+    s.innerHTML=seq.map(cell).join('');
+    s.style.transition='none';s.style.transform='translateY(0)';void s.offsetHeight;
+    const dur=3000+i*1400;
+    s.classList.add('blur');
+    s.style.transition=`transform ${dur}ms cubic-bezier(.2,.75,.15,1)`;
+    s.style.transform=`translateY(${-(k-1)*H}px)`;
+    setTimeout(()=>s.classList.remove('blur'),dur-1100);
+    setTimeout(()=>{
+      beep(180,.15,.12);
+      if(++done===3){clearInterval(tk);end()}
+    },dur+60);
+  });
+}
+function end(){
+  spinning=false;go.disabled=false;go.textContent='REJOUER';
+  spins++;cnt.textContent=String(spins).padStart(2,'0');
+  title.textContent='MAP ROBLOX';title.classList.add("hit");machine.classList.add('jackpot');
+  jackpotSound();
+}
+go.addEventListener('click',spin);
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat&&!go.disabled)go.click()}});
+addEventListener('keyup',e=>{if(e.code==='Space')e.preventDefault()});
+</script>
+</body>
+</html>
